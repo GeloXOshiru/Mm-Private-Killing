@@ -8,8 +8,6 @@ local RunService = game:GetService("RunService")
 local RemotesEvent = ReplicatedStorage:WaitForChild("RemotesEvent")
 local PunchEvent = RemotesEvent:WaitForChild("PunchEvent")
 local BodyMovement = RemotesEvent:WaitForChild("BodyMovement")
-
--- Auto Punch Remote (same event, sariling loop)
 local AnotherTraining = RemotesEvent:WaitForChild("AnotherTraining")
 
 local killCount = 0
@@ -25,6 +23,86 @@ local function Notify(t, m)
     end)
 end
 
+-- =====================================================
+-- [ AUTO EQUIP PUNCH ]
+-- =====================================================
+local function AutoEquipPunch()
+    local char = LocalPlayer.Character
+    if not char then return end
+
+    local hum = char:FindFirstChild("Humanoid")
+    if not hum then return end
+
+    -- Check kung naka-equip na
+    for _, obj in pairs(char:GetChildren()) do
+        if obj:IsA("Tool") then
+            local name = obj.Name:lower()
+            if name:find("punch") or name:find("glove") or name:find("fist") or name:find("hand") or name:find("gauntlet") then
+                return -- Naka-equip na, wag na mag-equip ulit
+            end
+        end
+    end
+
+    -- Hanapin sa Backpack
+    local backpack = LocalPlayer:FindFirstChild("Backpack")
+    if backpack then
+        for _, tool in pairs(backpack:GetChildren()) do
+            if tool:IsA("Tool") then
+                local name = tool.Name:lower()
+                if name:find("punch") or name:find("glove") or name:find("fist") or name:find("hand") or name:find("gauntlet") then
+                    pcall(function() hum:EquipTool(tool) end)
+                    print("[AutoEquip] ✅ Equipped: " .. tool.Name)
+                    Notify("👊 EQUIPPED!", tool.Name)
+                    return
+                end
+            end
+        end
+
+        -- Kung walang match sa name, i-equip ang unang Tool sa backpack
+        local firstTool = backpack:FindFirstChildOfClass("Tool")
+        if firstTool then
+            pcall(function() hum:EquipTool(firstTool) end)
+            print("[AutoEquip] ✅ Equipped (fallback): " .. firstTool.Name)
+            Notify("👊 EQUIPPED!", firstTool.Name)
+        end
+    end
+
+    -- Remote fallback
+    local equipRemote = RemotesEvent:FindFirstChild("EquipEvent")
+        or RemotesEvent:FindFirstChild("Equip")
+        or RemotesEvent:FindFirstChild("EquipTool")
+    if equipRemote then
+        pcall(function() equipRemote:FireServer("Punch") end)
+        pcall(function() equipRemote:FireServer(1) end)
+    end
+end
+
+-- Equip agad pag nag-spawn
+task.spawn(function()
+    task.wait(2)
+    AutoEquipPunch()
+end)
+
+-- Auto re-equip loop — bawat 1 segundo
+task.spawn(function()
+    while true do
+        task.wait(1)
+        AutoEquipPunch()
+    end
+end)
+
+-- Re-equip pag nag-respawn ang character
+LocalPlayer.CharacterAdded:Connect(function()
+    task.wait(2)
+    AutoEquipPunch()
+end)
+
+print("[AutoEquip] ✅ AUTO EQUIP PUNCH ACTIVE!")
+Notify("👊 AUTO EQUIP", "Auto Equip Punch Active!")
+
+-- =====================================================
+-- [ HELPER FUNCTIONS ]
+-- =====================================================
 local function PredictPosition(hrp)
     local vel = hrp.AssemblyLinearVelocity
     local currentPos = hrp.Position
@@ -236,9 +314,7 @@ local frameCount = 0
 local forceSkip = false
 
 -- =====================================================
--- [ AUTO PUNCH LOOP — HIWALAY SA PVP ]
--- Palaging nagpu-punch kahit walang target
--- Para laging active ang punch animation sa server
+-- [ AUTO PUNCH LOOP ]
 -- =====================================================
 task.spawn(function()
     while true do
@@ -248,8 +324,6 @@ task.spawn(function()
             pcall(function()
                 BodyMovement:FireServer(-0.9848077297210693)
             end)
-            -- Kung may current target, i-punch siya
-            -- Kung wala, i-punch ang hangin (para active ang state)
             if currentTarget and IsValid(currentTarget) then
                 handIndex = (handIndex % #hands) + 1
                 pcall(function()
@@ -383,5 +457,5 @@ task.spawn(function()
     end
 end)
 
-print("[AutoPVP] ✅ AUTO PUNCH + SMART PRIORITY ACTIVE!")
-Notify("👊 AUTO PVP", "Auto Punch + Smart Priority Active! 💀")
+print("[AutoPVP] ✅ AUTO PUNCH + SMART PRIORITY + AUTO EQUIP ACTIVE!")
+Notify("👊 AUTO PVP", "Auto Punch + Smart Priority + Auto Equip Active! 💀")
